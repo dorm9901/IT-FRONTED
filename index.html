@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактор кода</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/xml/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/css/css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/htmlmixed/htmlmixed.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/monokai.min.css">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+            background: white;
+            box-shadow: 0 0 50px rgba(0,0,0,0.1);
+        }
+
+        .editor-panel {
+            width: 50%;
+            display: flex;
+            flex-direction: column;
+            background: #f8f9fa;
+            border-right: 2px solid #e9ecef;
+        }
+
+        .preview-panel {
+            width: 50%;
+            display: flex;
+            flex-direction: column;
+            background: white;
+        }
+
+        .panel-header {
+            padding: 15px 20px;
+            background: linear-gradient(135deg, #6c63ff 0%, #3f51b5 100%);
+            color: white;
+            font-weight: 600;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .editor-controls {
+            padding: 10px 15px;
+            background: #343a40;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .language-select {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            background: #495057;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .language-select:hover {
+            background: #5a6268;
+            transform: translateY(-1px);
+        }
+
+        .run-btn {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(40, 167, 69, 0.3);
+        }
+
+        .run-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(40, 167, 69, 0.4);
+        }
+
+        .clear-btn {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px rgba(220, 53, 69, 0.3);
+        }
+
+        .clear-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(220, 53, 69, 0.4);
+        }
+
+        .CodeMirror {
+            height: calc(100vh - 140px) !important;
+            font-size: 14px;
+            background: #2d3748 !important;
+        }
+
+        .preview-content {
+            flex: 1;
+            background: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #preview-frame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: white;
+        }
+
+        .console-panel {
+            height: 200px;
+            background: #1a1a1a;
+            border-top: 2px solid #333;
+            padding: 10px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #00ff00;
+        }
+
+        .console-line {
+            margin: 2px 0;
+            word-wrap: break-word;
+        }
+
+        .console-error {
+            color: #ff6b6b;
+        }
+
+        .console-warn {
+            color: #feca57;
+        }
+
+        .console-info {
+            color: #48cae4;
+        }
+
+        .tabs {
+            display: flex;
+            background: #495057;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            background: #6c757d;
+            color: white;
+            cursor: pointer;
+            border: none;
+            transition: all 0.3s ease;
+            flex: 1;
+            text-align: center;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #6c63ff 0%, #3f51b5 100%);
+            box-shadow: 0 2px 10px rgba(108, 99, 255, 0.3);
+        }
+
+        .tab:hover {
+            background: #5a6268;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #6c757d;
+            font-size: 18px;
+        }
+
+        .loading::after {
+            content: '';
+            width: 20px;
+            height: 20px;
+            margin-left: 10px;
+            border: 2px solid #6c757d;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .templates {
+            padding: 10px 15px;
+            background: #e9ecef;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .template-btn {
+            margin: 2px;
+            padding: 5px 10px;
+            background: #6c63ff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .template-btn:hover {
+            background: #5a52d5;
+            transform: translateY(-1px);
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .editor-panel, .preview-panel {
+                width: 100%;
+                height: 50vh;
+            }
+            
+            .CodeMirror {
+                height: calc(50vh - 100px) !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Панель редактора -->
+        <div class="editor-panel">
+            <div class="panel-header">
+                💻 Редактор кода
+            </div>
+            
+            <div class="editor-controls">
+                <select class="language-select" id="languageSelect">
+                    <option value="html">HTML</option>
+                    <option value="css">CSS</option>
+                    <option value="javascript">JavaScript</option>
+                </select>
+                <button class="run-btn" onclick="runCode()">▶ Запустить</button>
+                <button class="clear-btn" onclick="clearCode()">🗑 Очистить</button>
+            </div>
+
+            <div class="templates" id="templates">
+                <!-- Шаблоны будут добавлены динамически -->
+            </div>
+            
+            <textarea id="code-editor"></textarea>
+        </div>
+
+        <!-- Панель предпросмотра -->
+        <div class="preview-panel">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('preview')">👀 Предпросмотр</button>
+                <button class="tab" onclick="switchTab('console')">🖥 Консоль</button>
+            </div>
+            
+            <div class="preview-content" id="preview-tab">
+                <iframe id="preview-frame" srcdoc="<h2 style='text-align: center; color: #6c757d; margin-top: 50px;'>Введите код и нажмите 'Запустить'</h2>"></iframe>
+            </div>
+            
+            <div class="console-panel" id="console-tab" style="display: none;">
+                <div id="console-output">
+                    <div class="console-line console-info">Консоль JavaScript готова к работе...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram WebApp
+        if (window.Telegram && window.Telegram.WebApp) {
+            window.Telegram.WebApp.ready();
+            window.Telegram.WebApp.expand();
+        }
+
+        // Шаблоны кода
+        const templates = {
+            html: [
+                {
+                    name: "Базовая страница",
+                    code: `<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Моя страница</title>
+</head>
+<body>
+    <h1>Добро пожаловать!</h1>
+    <p>Это ваша первая веб-страница.</p>
+</body>
+</html>`
+                },
+                {
+                    name: "Форма",
+                    code: `<form>
+    <label for="name">Имя:</label>
+    <input type="text" id="name" name="name" required>
+    
+    <label for="email">Email:</label>
+    <input type="email" id="email" name="email" required>
+    
+    <button type="submit">Отправить</button>
+</form>`
+                },
+                {
+                    name: "Карточка",
+                    code: `<div class="card">
+    <img src="https://via.placeholder.com/300x200" alt="Изображение">
+    <div class="card-content">
+        <h3>Заголовок карточки</h3>
+        <p>Описание содержимого карточки.</p>
+        <button>Подробнее</button>
+    </div>
+</div>`
+                }
+            ],
+            css: [
+                {
+                    name: "Базовые стили",
+                    code: `body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 20px;
+    background-color: #f5f5f5;
+}
+
+h1 {
+    color: #333;
+    text-align: center;
+}
+
+p {
+    line-height: 1.6;
+    color: #666;
+}`
+                },
+                {
+                    name: "Flexbox контейнер",
+                    code: `.container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 20px;
+}
+
+.item {
+    flex: 1;
+    padding: 15px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}`
+                },
+                {
+                    name: "Кнопка",
+                    code: `.button {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 25px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.3s ease;
+}
+
+.button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+}`
+                }
+            ],
+            javascript: [
+                {
+                    name: "Основы",
+                    code: `// Переменные
+let name = "Мир";
+const greeting = "Привет";
+
+// Функция
+function sayHello() {
+    console.log(greeting + ", " + name + "!");
+}
+
+// Вызов функции
+sayHello();`
+                },
+                {
+                    name: "DOM манипуляция",
+                    code: `// Найти элемент
+const button = document.getElementById('myButton');
+const output = document.getElementById('output');
+
+// Добавить обработчик события
+button.addEventListener('click', function() {
+    output.textContent = 'Кнопка нажата!';
+    output.style.color = 'green';
+});
+
+// Изменить стиль
+button.style.backgroundColor = '#007bff';
+button.style.color = 'white';`
+                },
+                {
+                    name: "Массивы и циклы",
+                    code: `// Создание массива
+const fruits = ['яблоко', 'банан', 'апельсин'];
+
+// Добавление элемента
+fruits.push('виноград');
+
+// Перебор массива
+fruits.forEach(function(fruit, index) {
+    console.log(index + ': ' + fruit);
+});
+
+// Фильтрация
+const longNames = fruits.filter(fruit => fruit.length > 6);
+console.log('Длинные названия:', longNames);`
+                }
+            ]
+        };
+
+        // Инициализация CodeMirror
+        let editor = CodeMirror.fromTextArea(document.getElementById('code-editor'), {
+            lineNumbers: true,
+            mode: 'htmlmixed',
+            theme: 'monokai',
+            autoCloseBrackets: true,
+            matchBrackets: true,
+            indentUnit: 2,
+            tabSize: 2,
+            lineWrapping: true
+        });
+
+        // Переменные
+        let currentLanguage = 'html';
+        let activeTab = 'preview';
+
+        // Загрузка шаблонов
+        function loadTemplates(language) {
+            const templatesContainer = document.getElementById('templates');
+            templatesContainer.innerHTML = '';
+            
+            templates[language].forEach(template => {
+                const btn = document.createElement('button');
+                btn.className = 'template-btn';
+                btn.textContent = template.name;
+                btn.onclick = () => loadTemplate(template.code);
+                templatesContainer.appendChild(btn);
+            });
+        }
+
+        // Загрузка шаблона
+        function loadTemplate(code) {
+            editor.setValue(code);
+            if (currentLanguage === 'html') {
+                runCode();
+            }
+        }
+
+        // Смена языка
+        document.getElementById('languageSelect').addEventListener('change', function(e) {
+            currentLanguage = e.target.value;
+            
+            switch(currentLanguage) {
+                case 'html':
+                    editor.setOption('mode', 'htmlmixed');
+                    break;
+                case 'css':
+                    editor.setOption('mode', 'css');
+                    break;
+                case 'javascript':
+                    editor.setOption('mode', 'javascript');
+                    break;
+            }
+            
+            loadTemplates(currentLanguage);
+            editor.setValue('');
+        });
+
+        // Смена вкладок
+        function switchTab(tab) {
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(t => t.classList.remove('active'));
+            
+            document.querySelector(`[onclick="switchTab('${tab}')"]`).classList.add('active');
+            
+            if (tab === 'preview') {
+                document.getElementById('preview-tab').style.display = 'block';
+                document.getElementById('console-tab').style.display = 'none';
+            } else {
+                document.getElementById('preview-tab').style.display = 'none';
+                document.getElementById('console-tab').style.display = 'block';
+            }
+            
+            activeTab = tab;
+        }
+
+        // Запуск кода
+        function runCode() {
+            const code = editor.getValue();
+            const preview = document.getElementById('preview-frame');
+            
+            if (!code.trim()) {
+                preview.srcdoc = "<h2 style='text-align: center; color: #6c757d; margin-top: 50px;'>Введите код для предпросмотра</h2>";
+                return;
+            }
+
+            if (currentLanguage === 'html') {
+                preview.srcdoc = code;
+            } else if (currentLanguage === 'css') {
+                const htmlWithCSS = `
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <style>${code}</style>
+                    </head>
+                    <body>
+                        <h1>Заголовок</h1>
+                        <p>Параграф текста для демонстрации стилей.</p>
+                        <div class="container">
+                            <div class="item">Элемент 1</div>
+                            <div class="item">Элемент 2</div>
+                        </div>
+                        <button class="button">Кнопка</button>
+                    </body>
+                    </html>
+                `;
+                preview.srcdoc = htmlWithCSS;
+            } else if (currentLanguage === 'javascript') {
+                clearConsole();
+                executeJavaScript(code);
+                switchTab('console');
+            }
+        }
+
+        // Выполнение JavaScript
+        function executeJavaScript(code) {
+            const consoleOutput = document.getElementById('console-output');
+            
+            // Перехват console.log
+            const originalLog = console.log;
+            const originalError = console.error;
+            const originalWarn = console.warn;
+            
+            console.log = function(...args) {
+                addConsoleMessage(args.join(' '), 'info');
+                originalLog.apply(console, args);
+            };
+            
+            console.error = function(...args) {
+                addConsoleMessage(args.join(' '), 'error');
+                originalError.apply(console, args);
+            };
+            
+            console.warn = function(...args) {
+                addConsoleMessage(args.join(' '), 'warn');
+                originalWarn.apply(console, args);
+            };
+
+            try {
+                // Создаем изолированный контекст
+                const result = eval(code);
+                if (result !== undefined) {
+                    addConsoleMessage('=> ' + result, 'info');
+                }
+            } catch (error) {
+                addConsoleMessage('Ошибка: ' + error.message, 'error');
+            }
+            
+            // Восстанавливаем оригинальные функции
+            console.log = originalLog;
+            console.error = originalError;
+            console.warn = originalWarn;
+        }
+
+        // Добавление сообщения в консоль
+        function addConsoleMessage(message, type) {
+            const consoleOutput = document.getElementById('console-output');
+            const line = document.createElement('div');
+            line.className = `console-line console-${type}`;
+            line.textContent = message;
+            consoleOutput.appendChild(line);
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        // Очистка консоли
+        function clearConsole() {
+            const consoleOutput = document.getElementById('console-output');
+            consoleOutput.innerHTML = '<div class="console-line console-info">Консоль очищена...</div>';
+        }
+
+        // Очистка кода
+        function clearCode() {
+            editor.setValue('');
+            const preview = document.getElementById('preview-frame');
+            preview.srcdoc = "<h2 style='text-align: center; color: #6c757d; margin-top: 50px;'>Редактор очищен</h2>";
+            clearConsole();
+        }
+
+        // Автозапуск для HTML
+        editor.on('change', function() {
+            if (currentLanguage === 'html') {
+                setTimeout(runCode, 500);
+            }
+        });
+
+        // Горячие клавиши
+        editor.setOption('extraKeys', {
+            'Ctrl-Enter': runCode,
+            'Cmd-Enter': runCode,
+            'Ctrl-K': clearCode,
+            'Cmd-K': clearCode
+        });
+
+        // Инициализация
+        loadTemplates('html');
+        
+        // Начальный шаблон
+        editor.setValue(`<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой первый проект</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .container {
+            background: rgba(255,255,255,0.1);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+        }
+        button {
+            background: white;
+            color: #667eea;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Добро пожаловать в редактор кода!</h1>
+        <p>Измените этот код и посмотрите результат</p>
+        <button onclick="alert('Привет из JavaScript!')">Нажми меня!</button>
+    </div>
+</body>
+</html>`);
+        
+        runCode();
+    </script>
+</body>
+</html>
